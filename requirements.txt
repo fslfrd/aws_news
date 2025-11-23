@@ -1,0 +1,5 @@
+feedparser
+python-dotenv
+markdown
+requests
+beautifulsoup4
