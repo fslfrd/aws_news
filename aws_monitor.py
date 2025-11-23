@@ -174,7 +174,7 @@ def fetch_news(seen_ids):
     current_seen = seen_ids.copy()
     first_run = len(seen_ids) == 0
     
-    cutoff_days = CONFIG.get("settings", {}).get("cutoff_days", 10)
+    cutoff_days = CONFIG.get("settings", {}).get("cutoff_days", 7)
     cutoff_date = datetime.datetime.now() - datetime.timedelta(days=cutoff_days)
     
     headers = {

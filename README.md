@@ -41,6 +41,13 @@ A customizable, automated agent that monitors RSS feeds (AWS, Azure, GCP, etc.),
 
 The `config.yaml` file controls everything. You can define multiple providers, each with their own feeds and scoring logic.
 
+### Global Settings
+```yaml
+settings:
+  cutoff_days: 7  # How far back to look on the first run
+  user_agent: "Mozilla/5.0..."
+```
+
 ### Structure
 ```yaml
 providers:
