@@ -6,6 +6,10 @@ import smtplib
 import datetime
 import time
 import re
+import yaml
+import logging
+import argparse
+import sys
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.utils import parsedate_to_datetime
@@ -17,95 +21,66 @@ from bs4 import BeautifulSoup
 BASE_DIR = Path(__file__).parent.absolute()
 load_dotenv(BASE_DIR / ".env")
 
-# Configuration
-RSS_FEEDS = [
-    "https://aws.amazon.com/about-aws/whats-new/recent/feed/",
-    "https://aws.amazon.com/blogs/aws/feed/"
-]
-STATE_FILE = BASE_DIR / "state.json"
-REPORTS_DIR = BASE_DIR / "reports"
-EMAIL_USER = os.getenv("EMAIL_USER")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
-EMAIL_TO = os.getenv("EMAIL_TO")
+# Global Config Placeholder
+CONFIG = {}
 
-# Date cutoff applicable only on the first run (when no state exists)
-CUTOFF_DATE = datetime.datetime.now() - datetime.timedelta(days=10)
-
-# Domain Keywords/Tags Mapping
-# ... (Keep existing DOMAIN_MAP) ...
-# Domain Keywords/Tags Mapping with Weights
-# Weight 10: Specific Service Names (Strongest indicator)
-# Weight 5: Specific Features/Concepts
-# Weight 1: Generic Terms (Weak indicator)
-# Domain Keywords/Tags Mapping with Weights
-# Weight 20: Very Specific/Priority Matches (e.g. "SageMaker Unified Studio" > "SageMaker")
-# Weight 10: Specific Service Names (Strongest indicator)
-# Weight 5: Specific Features/Concepts
-# Weight 1: Generic Terms (Weak indicator)
-DOMAIN_SCORING = {
-    "AI/ML": {
-        "Bedrock": 10, "AgentCore": 10, "LLM": 10, "Model providers": 10, "RAG": 10, "Knowledgebase": 10, "SageMaker": 10, "Evaluations": 10,
-        "AI": 1, "Machine Learning": 5, "Generative AI": 5, "Q": 10, "Rekognition": 10, "Polly": 10, "Transcribe": 10, "Translate": 10, "Comprehend": 10, "Textract": 10, "Kendra": 10
-    },
-    "Data & Analytics": {
-        "SageMaker Unified Studio": 20, "Jupyter": 10, "Athena": 10, "Iceberg": 10, "EMR": 10, "Spark": 10, "OpenSearch": 10, "Glue": 10, "MSK": 10, "MWAA": 10,
-        "Analytics": 1, "Data": 1, "Kinesis": 10, "QuickSight": 10, "DataZone": 10, "Clean Rooms": 10, "Kafka": 5
-    },
-    "Compute": {
-        "EC2": 10, "Lambda": 10, "EKS": 10, "Fargate": 10, "ECS": 10, "AZ": 10, "Local Zones": 10, "Outposts": 10,
-        "Compute": 1, "Serverless": 2, "Container": 2, "Instance": 1, "App Runner": 10, "Batch": 10, "Elastic Beanstalk": 10, "Lightsail": 10
-    },
-    "Network": {
-        "CloudFront": 10, "Route 53": 10, "ALB": 10, "NLB": 10, "IPv4": 10, "IPv6": 10, "VPC": 10, "NFW": 10, "Network Firewall": 10,
-        "Network": 1, "Traffic": 1, "DNS": 2, "Direct Connect": 10, "Global Accelerator": 10, "PrivateLink": 10, "Cloud WAN": 10, "VPN": 5, "ELB": 10, "Load Balancer": 5
-    },
-    "Storage": {
-        "S3": 10, "EBS": 10, "EFS": 10, "FSx": 10,
-        "Storage": 1, "Volume": 1, "Snapshot": 1, "Glacier": 10, "Backup": 10, "Storage Gateway": 10
-    },
-    "Databases": {
-        "Aurora": 10, "PostgreSQL": 5, "MySQL": 5, "DSQL": 10, "ODB@AWS": 10, "Oracle Database@AWS": 10, "RDS": 10, "Global Database": 10, "DMS": 10, "SAP": 10, "SQL Server": 10,
-        "Database": 1, "DynamoDB": 10, "ElastiCache": 10, "Neptune": 10, "Redshift": 10, "Timestream": 10, "Keyspaces": 10, "MemoryDB": 10, "DocumentDB": 10, "NoSQL": 1
-    },
-    "Security": {
-        "IAM": 10, "SCP": 10, "SAML": 10, "OAUTH": 10, "Security Lake": 10, "Config": 10, "Audit": 5, "STS": 10, "Attribute Based Access": 10, "ABAC": 10, "KMS": 10, "CMK": 10,
-        "Security": 1, "Compliance": 1, "Encryption": 2, "GuardDuty": 10, "WAF": 10, "Shield": 10, "Inspector": 10, "Macie": 10, "Secrets Manager": 10, "Cognito": 10, "Certificate Manager": 10, "Security Hub": 10, "Firewall": 5, "Identity": 2
-    },
-    "Observability": {
-        "CloudWatch": 10, "CloudTrail": 10, "Grafana": 10, "Prometheus": 10, "Database Insights": 10, "X-Ray": 10, "Container Insights": 10,
-        "Observability": 5, "Monitoring": 1
-    },
-    "IaC": {
-        "CloudFormation": 10, "CDK": 10, "Terraform": 10, "SDK": 10,
-        "Infrastructure as Code": 5
-    },
-    "IOT": {
-        "IOT": 10, "IOT Core": 10
-    },
-    "Management": {
-        "Management Console": 10, "Regions": 10, "Control Tower": 10,
-        "Management": 1, "Systems Manager": 10, "Control Tower": 10, "Organizations": 10, "License Manager": 10, "Health": 5
-    },
-    "DevTools": {
-        "Q Developer": 10, "Kiro": 10, "CodeBuild": 10, "CodePipeline": 10, "CodeDeploy": 10, "CodeCommit": 10, "CodeCatalyst": 10, "Device Farm": 10,
-        "DevOps": 1, "CLI": 2, "IDE": 2
-    },
-    "FSI": {
-        "Financial Services": 10, "Payments": 10, "Nasdaq": 10, "JPMC": 10, "Goldman Sachs": 10, "Itau": 10, "BBVA": 10, "Capital Markets": 10,
+def load_config(provider_name):
+    global CONFIG
+    config_path = BASE_DIR / "config.yaml"
+    if not config_path.exists():
+        raise FileNotFoundError(f"Config file not found at {config_path}")
+    
+    with open(config_path, "r") as f:
+        full_config = yaml.safe_load(f)
+        
+    # Validate provider
+    if provider_name not in full_config.get("providers", {}):
+        raise ValueError(f"Provider '{provider_name}' not found in config.yaml")
+        
+    # Merge global settings with provider settings
+    # Provider settings take precedence
+    global_settings = full_config.get("settings", {})
+    provider_config = full_config["providers"][provider_name]
+    
+    # Create a flat config structure for easier access
+    CONFIG = {
+        "settings": {**global_settings, **provider_config}, # Merge settings (e.g. user_agent)
+        "paths": full_config.get("paths", {}),
+        "feeds": provider_config.get("feeds", []),
+        "domain_scoring": provider_config.get("domain_scoring", {}),
+        "provider_name": provider_name
     }
-}
+    
+    # Setup Logging
+    log_file = BASE_DIR / CONFIG["paths"].get("log_file", "aws_monitor.log")
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(levelname)s - [%(name)s] %(message)s',
+        handlers=[
+            logging.FileHandler(log_file),
+            logging.StreamHandler()
+        ]
+    )
+    logging.getLogger().name = provider_name.upper()
+    logging.info(f"Configuration loaded for provider: {provider_name}")
 
 def load_state():
-    if STATE_FILE.exists():
+    # Use provider-specific state file
+    state_filename = CONFIG["settings"].get("state_file", f"state_{CONFIG['provider_name']}.json")
+    state_file = BASE_DIR / state_filename
+    
+    if state_file.exists():
         try:
-            with open(STATE_FILE, "r") as f:
+            with open(state_file, "r") as f:
                 return set(json.load(f))
         except json.JSONDecodeError:
             return set()
     return set()
 
 def save_state(seen_ids):
-    with open(STATE_FILE, "w") as f:
+    state_filename = CONFIG["settings"].get("state_file", f"state_{CONFIG['provider_name']}.json")
+    state_file = BASE_DIR / state_filename
+    with open(state_file, "w") as f:
         json.dump(list(seen_ids), f)
 
 def get_plain_text(html_content):
@@ -115,7 +90,8 @@ def get_plain_text(html_content):
     return soup.get_text(separator=" ").strip()
 
 def get_domains(entry):
-    scores = {domain: 0 for domain in DOMAIN_SCORING}
+    domain_scoring = CONFIG.get("domain_scoring", {})
+    scores = {domain: 0 for domain in domain_scoring}
     
     # Combine title and plain text summary for search
     summary_text = get_plain_text(entry.get("summary", ""))
@@ -125,7 +101,7 @@ def get_domains(entry):
     tags = [t.term.lower() for t in entry.get("tags", [])]
     
     # Calculate scores
-    for domain, keywords in DOMAIN_SCORING.items():
+    for domain, keywords in domain_scoring.items():
         for keyword, weight in keywords.items():
             # Use regex with word boundaries for exact word matching
             pattern = rf"\b{re.escape(keyword)}\b"
@@ -146,12 +122,11 @@ def get_domains(entry):
         return ["Other"]
     
     # Return all domains that have at least 50% of the max score (to allow for legitimate overlaps)
-    # But filter out very low scores (e.g. just 1 point) if there is a high score
     threshold = max(2, max_score * 0.5) 
     
     final_domains = [d for d, s in scores.items() if s >= threshold]
     
-    # Fallback if everything was filtered out (unlikely if max_score > 0)
+    # Fallback if everything was filtered out
     if not final_domains:
         final_domains = [d for d, s in scores.items() if s == max_score]
         
@@ -162,7 +137,7 @@ def clean_summary(html_summary):
     if not text:
         return "No summary available."
     
-    # Truncate if too long (e.g., 300 chars)
+    # Truncate if too long
     if len(text) > 300:
         return text[:297] + "..."
     return text
@@ -198,23 +173,29 @@ def fetch_news(seen_ids):
     new_items = []
     current_seen = seen_ids.copy()
     first_run = len(seen_ids) == 0
+    
+    cutoff_days = CONFIG.get("settings", {}).get("cutoff_days", 10)
+    cutoff_date = datetime.datetime.now() - datetime.timedelta(days=cutoff_days)
+    
     headers = {
-        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36"
+        "User-Agent": CONFIG.get("settings", {}).get("user_agent", "Cloud News Monitor Agent")
     }
     
-    for feed_url in RSS_FEEDS:
-        print(f"Fetching {feed_url}...")
+    rss_feeds = CONFIG.get("feeds", [])
+    
+    for feed_url in rss_feeds:
+        logging.info(f"Fetching {feed_url}...")
         try:
             response = requests.get(feed_url, headers=headers, timeout=10)
             response.raise_for_status()
             feed = feedparser.parse(response.content)
-            print(f"Feed status: {feed.get('status')}, Entries: {len(feed.entries)}")
+            logging.info(f"Feed status: {feed.get('status')}, Entries: {len(feed.entries)}")
             
             for entry in feed.entries:
                 entry_id = entry.get("id", entry.link)
                 published_date = get_entry_published(entry)
 
-                if first_run and published_date < CUTOFF_DATE:
+                if first_run and published_date < cutoff_date:
                     continue
 
                 if entry_id in current_seen:
@@ -234,7 +215,7 @@ def fetch_news(seen_ids):
                 })
                 current_seen.add(entry_id)
         except Exception as e:
-            print(f"Error fetching {feed_url}: {e}")
+            logging.error(f"Error fetching {feed_url}: {e}")
     
     return new_items, current_seen
 
@@ -243,7 +224,8 @@ def generate_markdown(items):
         return None
         
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    md = f"# AWS News Report - {now}\n\n"
+    title = CONFIG.get("settings", {}).get("name", "Cloud News Report") # 'name' from provider config
+    md = f"# {title} - {now}\n\n"
     
     # Group by domain
     domain_groups = {}
@@ -269,68 +251,86 @@ def generate_markdown(items):
     return md
 
 def send_email(subject, body):
-    if not EMAIL_USER or not EMAIL_PASSWORD or not EMAIL_TO:
-        print("Email credentials or recipient not set. Skipping email.")
+    email_user = os.getenv("EMAIL_USER")
+    email_password = os.getenv("EMAIL_PASSWORD")
+    email_to = os.getenv("EMAIL_TO")
+
+    if not email_user or not email_password or not email_to:
+        logging.warning("Email credentials or recipient not set. Skipping email.")
         return
 
     msg = MIMEMultipart()
-    msg['From'] = EMAIL_USER
-    msg['To'] = EMAIL_TO
+    msg['From'] = email_user
+    msg['To'] = email_to
     msg['Subject'] = subject
 
-    msg.attach(MIMEText(body, 'markdown')) # Sending as plain text/markdown
+    msg.attach(MIMEText(body, 'markdown'))
 
     try:
         server = smtplib.SMTP('smtp.gmail.com', 587)
         server.starttls()
-        server.login(EMAIL_USER, EMAIL_PASSWORD)
+        server.login(email_user, email_password)
         text = msg.as_string()
-        server.sendmail(EMAIL_USER, EMAIL_TO, text)
+        server.sendmail(email_user, email_to, text)
         server.quit()
-        print("Email sent successfully.")
+        logging.info("Email sent successfully.")
     except Exception as e:
-        print(f"Failed to send email: {e}")
+        logging.error(f"Failed to send email: {e}")
 
 def main():
-    print("Starting AWS News Monitor...")
+    parser = argparse.ArgumentParser(description="Cloud News Monitor")
+    parser.add_argument("--provider", type=str, default="aws", help="Provider to run (e.g. aws, azure)")
+    args = parser.parse_args()
+
+    try:
+        load_config(args.provider)
+    except Exception as e:
+        print(f"Failed to load config: {e}")
+        sys.exit(1)
+
+    logging.info(f"Starting News Monitor for {args.provider}...")
     seen_ids = load_state()
     new_items, updated_seen = fetch_news(seen_ids)
     
+    reports_dir = BASE_DIR / CONFIG["paths"]["reports_dir"]
+    reports_dir.mkdir(exist_ok=True)
+
     if new_items:
-        print(f"Found {len(new_items)} new items.")
+        logging.info(f"Found {len(new_items)} new items.")
         report = generate_markdown(new_items)
         
         # Save to file
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
-        filename = REPORTS_DIR / f"AWS_News_{timestamp}.md"
-        REPORTS_DIR.mkdir(exist_ok=True)
+        provider_prefix = args.provider.upper()
+        filename = reports_dir / f"{provider_prefix}_News_{timestamp}.md"
+        
         with open(filename, "w") as f:
             f.write(report)
-        print(f"Report saved to {filename}")
+        logging.info(f"Report saved to {filename}")
         
         # Send email
-        send_email(f"AWS News Update - {timestamp}", report)
+        subject_prefix = CONFIG.get("settings", {}).get("email_subject", f"{provider_prefix} News Update")
+        send_email(f"{subject_prefix} - {timestamp}", report)
         
         # Update state
         save_state(updated_seen)
     else:
-        print("No new items found.")
+        logging.info("No new items found.")
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
         
-        # Optional: Save a "no news" report if desired, or just log it. 
-        # User asked for: "email and report will mention no news or blogs found"
-        
-        no_news_msg = f"# AWS News Report - {timestamp}\n\nNo new news or blog posts found since the last run."
+        title = CONFIG.get("settings", {}).get("name", "Cloud News Report")
+        no_news_msg = f"# {title} - {timestamp}\n\nNo new news or blog posts found since the last run."
         
         # Save to file
-        filename = REPORTS_DIR / f"AWS_News_{timestamp}_NoUpdates.md"
-        REPORTS_DIR.mkdir(exist_ok=True)
+        provider_prefix = args.provider.upper()
+        filename = reports_dir / f"{provider_prefix}_News_{timestamp}_NoUpdates.md"
         with open(filename, "w") as f:
             f.write(no_news_msg)
-        print(f"No-news report saved to {filename}")
+        logging.info(f"No-news report saved to {filename}")
         
         # Send email
-        send_email(f"AWS News Update - {timestamp} - No New Items", no_news_msg)
+        subject_prefix = CONFIG.get("settings", {}).get("email_subject", f"{provider_prefix} News Update")
+        send_email(f"{subject_prefix} - {timestamp} - No New Items", no_news_msg)
 
 if __name__ == "__main__":
     main()

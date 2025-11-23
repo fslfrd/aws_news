@@ -1,0 +1,201 @@
+settings:
+  cutoff_days: 10
+  user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36"
+
+paths:
+  reports_dir: "reports"
+  log_file: "aws_monitor.log"
+
+providers:
+  aws:
+    name: "AWS News Report"
+    email_subject: "AWS News Update"
+    state_file: "state_aws.json"
+    feeds:
+      - https://aws.amazon.com/about-aws/whats-new/recent/feed/
+      - https://aws.amazon.com/blogs/aws/feed/
+    domain_scoring:
+      AI/ML:
+        Bedrock: 10
+        AgentCore: 10
+        LLM: 10
+        Model providers: 10
+        RAG: 10
+        Knowledgebase: 10
+        SageMaker: 10
+        Evaluations: 10
+        AI: 1
+        Machine Learning: 5
+        Generative AI: 5
+        Q: 10
+        Rekognition: 10
+        Polly: 10
+        Transcribe: 10
+        Translate: 10
+        Comprehend: 10
+        Textract: 10
+        Kendra: 10
+      Data & Analytics:
+        SageMaker Unified Studio: 20
+        Jupyter: 10
+        Athena: 10
+        Iceberg: 10
+        EMR: 10
+        Spark: 10
+        OpenSearch: 10
+        Glue: 10
+        MSK: 10
+        MWAA: 10
+        Analytics: 1
+        Data: 1
+        Kinesis: 10
+        QuickSight: 10
+        DataZone: 10
+        Clean Rooms: 10
+        Kafka: 5
+      Compute:
+        EC2: 10
+        Lambda: 10
+        EKS: 10
+        Fargate: 10
+        ECS: 10
+        AZ: 10
+        Local Zones: 10
+        Outposts: 10
+        Compute: 1
+        Serverless: 2
+        Container: 2
+        Instance: 1
+        App Runner: 10
+        Batch: 10
+        Elastic Beanstalk: 10
+        Lightsail: 10
+      Network:
+        CloudFront: 10
+        Route 53: 10
+        ALB: 10
+        NLB: 10
+        IPv4: 10
+        IPv6: 10
+        VPC: 10
+        NFW: 10
+        Network Firewall: 10
+        Network: 1
+        Traffic: 1
+        DNS: 2
+        Direct Connect: 10
+        Global Accelerator: 10
+        PrivateLink: 10
+        Cloud WAN: 10
+        VPN: 5
+        ELB: 10
+        Load Balancer: 5
+      Storage:
+        S3: 10
+        EBS: 10
+        EFS: 10
+        FSx: 10
+        Storage: 1
+        Volume: 1
+        Snapshot: 1
+        Glacier: 10
+        Backup: 10
+        Storage Gateway: 10
+      Databases:
+        Aurora: 10
+        PostgreSQL: 5
+        MySQL: 5
+        DSQL: 10
+        ODB@AWS: 10
+        Oracle Database@AWS: 10
+        RDS: 10
+        Global Database: 10
+        DMS: 10
+        SAP: 10
+        SQL Server: 10
+        Database: 1
+        DynamoDB: 10
+        ElastiCache: 10
+        Neptune: 10
+        Redshift: 10
+        Timestream: 10
+        Keyspaces: 10
+        MemoryDB: 10
+        DocumentDB: 10
+        NoSQL: 1
+      Security:
+        IAM: 10
+        SCP: 10
+        SAML: 10
+        OAUTH: 10
+        Security Lake: 10
+        Config: 10
+        Audit: 5
+        STS: 10
+        Attribute Based Access: 10
+        ABAC: 10
+        KMS: 10
+        CMK: 10
+        Security: 1
+        Compliance: 1
+        Encryption: 2
+        GuardDuty: 10
+        WAF: 10
+        Shield: 10
+        Inspector: 10
+        Macie: 10
+        Secrets Manager: 10
+        Cognito: 10
+        Certificate Manager: 10
+        Security Hub: 10
+        Firewall: 5
+        Identity: 2
+      Observability:
+        CloudWatch: 10
+        CloudTrail: 10
+        Grafana: 10
+        Prometheus: 10
+        Database Insights: 10
+        X-Ray: 10
+        Container Insights: 10
+        Observability: 5
+        Monitoring: 1
+      IaC:
+        CloudFormation: 10
+        CDK: 10
+        Terraform: 10
+        SDK: 10
+        Infrastructure as Code: 5
+      IOT:
+        IOT: 10
+        IOT Core: 10
+      Management:
+        Management Console: 10
+        Regions: 10
+        Control Tower: 10
+        Management: 1
+        Systems Manager: 10
+        Organizations: 10
+        License Manager: 10
+        Health: 5
+      DevTools:
+        Q Developer: 10
+        Kiro: 10
+        CodeBuild: 10
+        CodePipeline: 10
+        CodeDeploy: 10
+        CodeCommit: 10
+        CodeCatalyst: 10
+        Device Farm: 10
+        DevOps: 1
+        CLI: 2
+        IDE: 2
+      FSI:
+        Financial Services: 10
+        Payments: 10
+        Nasdaq: 10
+        JPMC: 10
+        Goldman Sachs: 10
+        Itau: 10
+        BBVA: 10
+        Capital Markets: 10

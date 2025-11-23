@@ -1,5 +1,8 @@
 feedparser
 python-dotenv
+beautifulsoup4
+PyYAML
+python-dotenv
 markdown
 requests
 beautifulsoup4
