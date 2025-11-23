@@ -8,6 +8,7 @@ import time
 import re
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.utils import parsedate_to_datetime
 from dotenv import load_dotenv
 from pathlib import Path
 from bs4 import BeautifulSoup
@@ -27,8 +28,8 @@ EMAIL_USER = os.getenv("EMAIL_USER")
 EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
 EMAIL_TO = os.getenv("EMAIL_TO")
 
-# Date cutoff for first run
-CUTOFF_DATE = datetime.datetime(2025, 11, 15)
+# Date cutoff applicable only on the first run (when no state exists)
+CUTOFF_DATE = datetime.datetime.now() - datetime.timedelta(days=10)
 
 # Domain Keywords/Tags Mapping
 # ... (Keep existing DOMAIN_MAP) ...
@@ -72,7 +73,7 @@ DOMAIN_SCORING = {
     },
     "Observability": {
         "CloudWatch": 10, "CloudTrail": 10, "Grafana": 10, "Prometheus": 10, "Database Insights": 10, "X-Ray": 10, "Container Insights": 10,
-        "Observability": 5, "Monitoring": 1, "X-Ray": 10
+        "Observability": 5, "Monitoring": 1
     },
     "IaC": {
         "CloudFormation": 10, "CDK": 10, "Terraform": 10, "SDK": 10,
@@ -88,6 +89,9 @@ DOMAIN_SCORING = {
     "DevTools": {
         "Q Developer": 10, "Kiro": 10, "CodeBuild": 10, "CodePipeline": 10, "CodeDeploy": 10, "CodeCommit": 10, "CodeCatalyst": 10, "Device Farm": 10,
         "DevOps": 1, "CLI": 2, "IDE": 2
+    },
+    "FSI": {
+        "Financial Services": 10, "Payments": 10, "Nasdaq": 10, "JPMC": 10, "Goldman Sachs": 10, "Itau": 10, "BBVA": 10, "Capital Markets": 10,
     }
 }
 
@@ -168,9 +172,32 @@ def parse_date(date_struct):
         return datetime.datetime.now()
     return datetime.datetime.fromtimestamp(time.mktime(date_struct))
 
+def get_entry_published(entry):
+    """Return the most accurate datetime available for a feed entry."""
+    struct_time_fields = ["published_parsed", "updated_parsed"]
+    for field in struct_time_fields:
+        parsed = entry.get(field)
+        if parsed:
+            return parse_date(parsed)
+
+    text_fields = ["published", "updated"]
+    for field in text_fields:
+        raw_value = entry.get(field)
+        if raw_value:
+            try:
+                dt = parsedate_to_datetime(raw_value)
+                if dt.tzinfo:
+                    return dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+                return dt
+            except (ValueError, TypeError):
+                continue
+
+    return datetime.datetime.now()
+
 def fetch_news(seen_ids):
     new_items = []
     current_seen = seen_ids.copy()
+    first_run = len(seen_ids) == 0
     headers = {
         "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36"
     }
@@ -184,30 +211,28 @@ def fetch_news(seen_ids):
             print(f"Feed status: {feed.get('status')}, Entries: {len(feed.entries)}")
             
             for entry in feed.entries:
-                # Use link or id as unique identifier
                 entry_id = entry.get("id", entry.link)
-                
-                # Parse date
-                published_date = parse_date(entry.published_parsed)
-                
-                # Filter by date (Nov 15 cutoff)
-                if published_date < CUTOFF_DATE:
+                published_date = get_entry_published(entry)
+
+                if first_run and published_date < CUTOFF_DATE:
                     continue
 
-                if entry_id not in seen_ids:
-                    domains = get_domains(entry)
-                    clean_sum = clean_summary(entry.get("summary", ""))
-                    
-                    new_items.append({
-                        "title": entry.title,
-                        "summary": clean_sum,
-                        "link": entry.link,
-                        "published": published_date,
-                        "published_str": published_date.strftime("%Y-%m-%d"),
-                        "domains": domains,
-                        "id": entry_id
-                    })
-                    current_seen.add(entry_id)
+                if entry_id in current_seen:
+                    continue
+
+                domains = get_domains(entry)
+                clean_sum = clean_summary(entry.get("summary", ""))
+
+                new_items.append({
+                    "title": entry.title,
+                    "summary": clean_sum,
+                    "link": entry.link,
+                    "published": published_date,
+                    "published_str": published_date.strftime("%Y-%m-%d"),
+                    "domains": domains,
+                    "id": entry_id
+                })
+                current_seen.add(entry_id)
         except Exception as e:
             print(f"Error fetching {feed_url}: {e}")
     
@@ -244,8 +269,8 @@ def generate_markdown(items):
     return md
 
 def send_email(subject, body):
-    if not EMAIL_USER or not EMAIL_PASSWORD:
-        print("Email credentials not set. Skipping email.")
+    if not EMAIL_USER or not EMAIL_PASSWORD or not EMAIL_TO:
+        print("Email credentials or recipient not set. Skipping email.")
         return
 
     msg = MIMEMultipart()
@@ -290,6 +315,22 @@ def main():
         save_state(updated_seen)
     else:
         print("No new items found.")
+        timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
+        
+        # Optional: Save a "no news" report if desired, or just log it. 
+        # User asked for: "email and report will mention no news or blogs found"
+        
+        no_news_msg = f"# AWS News Report - {timestamp}\n\nNo new news or blog posts found since the last run."
+        
+        # Save to file
+        filename = REPORTS_DIR / f"AWS_News_{timestamp}_NoUpdates.md"
+        REPORTS_DIR.mkdir(exist_ok=True)
+        with open(filename, "w") as f:
+            f.write(no_news_msg)
+        print(f"No-news report saved to {filename}")
+        
+        # Send email
+        send_email(f"AWS News Update - {timestamp} - No New Items", no_news_msg)
 
 if __name__ == "__main__":
     main()
