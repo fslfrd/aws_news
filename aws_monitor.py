@@ -292,8 +292,8 @@ def main():
     seen_ids = load_state()
     new_items, updated_seen = fetch_news(seen_ids)
     
-    reports_dir = BASE_DIR / CONFIG["paths"]["reports_dir"]
-    reports_dir.mkdir(exist_ok=True)
+    reports_dir = BASE_DIR / CONFIG["paths"].get("reports_dir", "reports")
+    reports_dir.mkdir(parents=True, exist_ok=True)
 
     if new_items:
         logging.info(f"Found {len(new_items)} new items.")
