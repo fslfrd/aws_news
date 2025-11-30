@@ -8,3 +8,4 @@ logs/*
 data/*
 !data/.gitkeep
 
+deploy/com.faisalfareed.awsnewsmonitor.plist
