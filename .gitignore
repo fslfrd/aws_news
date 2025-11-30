@@ -3,7 +3,8 @@ reports/
 venv/
 __pycache__/
 .DS_Store
-*.log
-*.err
-state.json
-state_*.json
+logs/*
+!logs/.gitkeep
+data/*
+!data/.gitkeep
+

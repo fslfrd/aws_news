@@ -33,8 +33,8 @@
         </dict>
     </array>
     <key>StandardOutPath</key>
-    <string>/Users/faisalfareed/code/news/aws_news_monitor/aws_monitor.log</string>
+    <string>/Users/faisalfareed/code/news/aws_news_monitor/logs/aws_monitor.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/faisalfareed/code/news/aws_news_monitor/aws_monitor.err</string>
+    <string>/Users/faisalfareed/code/news/aws_news_monitor/logs/aws_monitor.err</string>
 </dict>
 </plist>

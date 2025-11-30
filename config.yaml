@@ -4,7 +4,8 @@ settings:
 
 paths:
   reports_dir: "reports"
-  log_file: "aws_monitor.log"
+  logs_dir: "logs"
+  data_dir: "data"
 
 providers:
   aws:

@@ -94,7 +94,15 @@ To run automatically (e.g., daily), use `launchd`.
 1.  Edit the `.plist` file (e.g., `com.faisalfareed.awsnewsmonitor.plist`) to point to your script and `venv` python executable.
 2.  To schedule different providers, create separate plist files (e.g., one for AWS, one for Azure) passing the `--provider` argument in the `ProgramArguments` section.
 
+## Project Structure
+*   `src/`: Source code (`aws_monitor.py`).
+*   `config.yaml`: Configuration file.
+*   `logs/`: Log files (`aws_monitor.log`).
+*   `data/`: State files (`state_*.json`).
+*   `deploy/`: Launchd plist files.
+*   `reports/`: Generated markdown reports.
+
 ## Output
-*   **Reports**: Saved as Markdown files in the `reports/` directory (e.g., `reports/AWS_News_2025-11-23_1400.md`).
+*   **Reports**: Saved in `reports/`.
 *   **Email**: Sent to the address defined in `.env`.
-*   **Logs**: Execution details are written to `aws_monitor.log`.
+*   **Logs**: Execution details are written to `logs/aws_monitor.log`.

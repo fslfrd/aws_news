@@ -52,7 +52,10 @@ def load_config(provider_name):
     }
     
     # Setup Logging
-    log_file = BASE_DIR / CONFIG["paths"].get("log_file", "aws_monitor.log")
+    logs_dir = BASE_DIR / CONFIG["paths"].get("logs_dir", "logs")
+    logs_dir.mkdir(exist_ok=True)
+    log_file = logs_dir / "aws_monitor.log"
+    
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s - %(levelname)s - [%(name)s] %(message)s',
@@ -66,8 +69,11 @@ def load_config(provider_name):
 
 def load_state():
     # Use provider-specific state file
+    data_dir = BASE_DIR / CONFIG["paths"].get("data_dir", "data")
+    data_dir.mkdir(exist_ok=True)
+    
     state_filename = CONFIG["settings"].get("state_file", f"state_{CONFIG['provider_name']}.json")
-    state_file = BASE_DIR / state_filename
+    state_file = data_dir / state_filename
     
     if state_file.exists():
         try:
@@ -78,8 +84,11 @@ def load_state():
     return set()
 
 def save_state(seen_ids):
+    data_dir = BASE_DIR / CONFIG["paths"].get("data_dir", "data")
+    data_dir.mkdir(exist_ok=True)
+    
     state_filename = CONFIG["settings"].get("state_file", f"state_{CONFIG['provider_name']}.json")
-    state_file = BASE_DIR / state_filename
+    state_file = data_dir / state_filename
     with open(state_file, "w") as f:
         json.dump(list(seen_ids), f)
 
