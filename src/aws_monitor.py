@@ -18,7 +18,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 # Load environment variables
-BASE_DIR = Path(__file__).parent.absolute()
+BASE_DIR = Path(__file__).parent.parent.absolute()
 load_dotenv(BASE_DIR / ".env")
 
 # Global Config Placeholder

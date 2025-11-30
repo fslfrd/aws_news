@@ -78,14 +78,14 @@ Run the script using the Python executable in your virtual environment.
 
 **Run AWS Monitor (Default):**
 ```bash
-./venv/bin/python aws_monitor.py
+./venv/bin/python src/aws_monitor.py
 # OR
-./venv/bin/python aws_monitor.py --provider aws
+./venv/bin/python src/aws_monitor.py --provider aws
 ```
 
 **Run Azure Monitor:**
 ```bash
-./venv/bin/python aws_monitor.py --provider azure
+./venv/bin/python src/aws_monitor.py --provider azure
 ```
 
 ### Scheduled Execution (macOS launchd)

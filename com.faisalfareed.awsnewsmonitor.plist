@@ -7,7 +7,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/Users/faisalfareed/code/news/aws_news_monitor/venv/bin/python</string>
-        <string>/Users/faisalfareed/code/news/aws_news_monitor/aws_monitor.py</string>
+        <string>/Users/faisalfareed/code/news/aws_news_monitor/src/aws_monitor.py</string>
     </array>
     <key>WorkingDirectory</key>
     <string>/Users/faisalfareed/code/news/aws_news_monitor</string>
