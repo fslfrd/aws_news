@@ -91,7 +91,11 @@ Run the script using the Python executable in your virtual environment.
 ### Scheduled Execution (macOS launchd)
 To run automatically (e.g., daily), use `launchd`.
 
-1.  Edit the `.plist` file (e.g., `com.faisalfareed.awsnewsmonitor.plist`) to point to your script and `venv` python executable.
+1.  **Copy the Example Plist**:
+    ```bash
+    cp deploy/com.example.awsnewsmonitor.plist ~/Library/LaunchAgents/com.faisalfareed.awsnewsmonitor.plist
+    ```
+2.  **Edit the Plist**: Open the file and update the paths to match your project location.
 2.  To schedule different providers, create separate plist files (e.g., one for AWS, one for Azure) passing the `--provider` argument in the `ProgramArguments` section.
 
 ## Project Structure
